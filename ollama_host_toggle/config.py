@@ -62,7 +62,8 @@ def detect_tailscale_ip() -> str | None:
 DEFAULTS: dict = {
     "ollama_app_path": _default_ollama_path(),
     "ollama_url": "http://localhost:11434",
-    "models": ["qwen2.5:14b", "qwen2.5-coder:14b"],
+    "models": [],     # optional: pinned to the top of the tray menu, in order
+    "models_dir": "",  # Ollama's models folder; default $OLLAMA_MODELS or ~/.ollama/models
     "default_preload": "qwen2.5:14b",
     "host_label": socket.gethostname().lower(),
     "http_bind": "127.0.0.1",   # safe default; first-run upgrades to the tailnet IP
@@ -81,6 +82,7 @@ class Config:
     ollama_url: str
     models: list[str]
     default_preload: str
+    models_dir: str
     host_label: str
     http_bind: str
     http_port: int
@@ -101,6 +103,10 @@ class Config:
         return f"{self.ollama_url.rstrip('/')}/api/ps"
 
     @property
+    def tags_url(self) -> str:
+        return f"{self.ollama_url.rstrip('/')}/api/tags"
+
+    @property
     def generate_url(self) -> str:
         return f"{self.ollama_url.rstrip('/')}/api/generate"
 
@@ -117,8 +123,12 @@ ollama_app_path = '{DEFAULTS["ollama_app_path"]}'
 # Local Ollama API base.
 ollama_url = "http://localhost:11434"
 
-# Models offered in the tray "Start hosting" submenu.
+# The tray "Start hosting" submenu lists every installed model automatically.
+# Models named here are pinned to the top, in this order (others follow A-Z).
 models = [{models}]
+
+# Ollama's models folder. Leave "" for $OLLAMA_MODELS or ~/.ollama/models.
+models_dir = ""
 
 # Model preloaded by /host/on and the default tray start (set "" for none).
 default_preload = "{DEFAULTS["default_preload"]}"

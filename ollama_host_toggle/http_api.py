@@ -12,13 +12,13 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import actions
+from . import __version__, actions
 from .config import Config
 
 
 def _make_handler(cfg: Config):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "ollama-host-toggle/0.2"
+        server_version = f"ollama-host-toggle/{__version__}"
 
         def _send(self, code: int, payload: dict) -> None:
             body = json.dumps(payload).encode("utf-8")
@@ -55,8 +55,11 @@ def _make_handler(cfg: Config):
         def do_GET(self) -> None:  # noqa: N802
             if not self._guard():
                 return
-            if self.path.rstrip("/") == "/state":
+            path = self.path.rstrip("/")
+            if path == "/state":
                 self._send(200, actions.get_state(cfg))
+            elif path == "/models":
+                self._send(200, actions.get_models(cfg))
             else:
                 self._send(404, {"ok": False, "error": "not found"})
 
@@ -67,14 +70,8 @@ def _make_handler(cfg: Config):
             body = self._read_json()
 
             if path == "/host/on":
-                ok, msg = actions.start_serving(cfg)
-                if ok:
-                    model = body.get("preload", cfg.default_preload)
-                    if model:
-                        p_ok, p_msg = actions.preload(cfg, model)
-                        msg = f"{msg}; {p_msg}"
-                        ok = p_ok
-                self._send(200 if ok else 500, {"ok": ok, "message": msg, **actions.get_state(cfg)})
+                ok, msg, code = actions.host_on(cfg, body.get("preload"))
+                self._send(code, {"ok": ok, "message": msg, **actions.get_state(cfg)})
 
             elif path == "/host/off":
                 ok, msg = actions.stop_serving(cfg)
@@ -82,7 +79,11 @@ def _make_handler(cfg: Config):
 
             elif path == "/preload":
                 model = body.get("model") or cfg.default_preload
-                ok, msg = actions.preload(cfg, model)
+                known, resolved = actions.check_model(cfg, model) if model else (False, "no model specified")
+                if not known:
+                    self._send(400, {"ok": False, "message": resolved, **actions.get_state(cfg)})
+                    return
+                ok, msg = actions.preload(cfg, resolved)
                 self._send(200 if ok else 500, {"ok": ok, "message": msg, **actions.get_state(cfg)})
 
             elif path == "/unload":

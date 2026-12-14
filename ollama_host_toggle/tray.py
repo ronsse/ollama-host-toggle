@@ -69,7 +69,7 @@ class TrayApp:
         self._state: dict = {}
         self._prev_sig: tuple | None = None
         self._lock = threading.Lock()
-        self._stop = threading.Event()
+        self._quit_evt = threading.Event()
         self.icon = pystray.Icon(
             APP_NAME,
             icon=_make_icon(_GREY),
@@ -127,9 +127,12 @@ class TrayApp:
     # --- actions -----------------------------------------------------------
     def _start_with(self, model: str):
         def handler(_icon=None, _item=None):
-            ok, _ = actions.start_serving(self.cfg)
-            if ok and model:
-                actions.preload(self.cfg, model)
+            ok, msg, _ = actions.host_on(self.cfg, model)
+            if not ok:
+                try:
+                    self.icon.notify(msg, APP_NAME)
+                except Exception:
+                    pass
             self._refresh()
         return handler
 
@@ -152,7 +155,7 @@ class TrayApp:
             webbrowser.open(self.cfg.hub_status_url)
 
     def _quit(self, _icon=None, _item=None):
-        self._stop.set()
+        self._quit_evt.set()
         if self._on_quit:
             self._on_quit()
         self.icon.stop()
@@ -161,6 +164,12 @@ class TrayApp:
     def _settings_line(self) -> str:
         tok = "✓" if self.cfg.auth_token else "✗ no token"
         return f"v{__version__} · {self.cfg.http_bind}:{self.cfg.http_port} · token {tok}"
+
+    def _menu_models(self) -> list[str]:
+        installed = self._state.get("installedModels")
+        if installed is None:  # before the first poll
+            installed = [m["name"] for m in actions.list_installed_on_disk(self.cfg)]
+        return actions.menu_models(self.cfg, [{"name": n} for n in installed])
 
     def _build_menu(self) -> pystray.Menu:
         serving = self._state.get("serving", False)
@@ -175,8 +184,8 @@ class TrayApp:
                 # one that's serving is a no-op.
                 enabled=(not serving) or (m not in loaded),
             )
-            for m in self.cfg.models
-        ]
+            for m in self._menu_models()
+        ] or [pystray.MenuItem("No models installed", None, enabled=False)]
 
         items = [
             pystray.MenuItem("Start hosting", pystray.Menu(*start_items)),
@@ -203,9 +212,9 @@ class TrayApp:
 
     # --- poll loop ---------------------------------------------------------
     def _poll_loop(self) -> None:
-        while not self._stop.is_set():
+        while not self._quit_evt.is_set():
             self._refresh()
-            if self._stop.wait(self.cfg.poll_interval):
+            if self._quit_evt.wait(self.cfg.poll_interval):
                 break
 
     def run(self) -> None:

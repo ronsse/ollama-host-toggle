@@ -11,8 +11,12 @@ ollama_app_path = 'C:\Users\you\AppData\Local\Programs\Ollama\ollama app.exe'
 # Local Ollama API base.
 ollama_url = "http://localhost:11434"
 
-# Models offered in the tray "Start hosting" submenu.
+# The tray "Start hosting" submenu lists every installed model automatically.
+# Models named here are pinned to the top, in this order (others follow A-Z).
 models = ["qwen2.5:14b", "qwen2.5-coder:14b"]
+
+# Ollama's models folder. Leave "" for $OLLAMA_MODELS or ~/.ollama/models.
+models_dir = ""
 
 # Model preloaded by /host/on and the default tray start (set "" for none).
 default_preload = "qwen2.5:14b"

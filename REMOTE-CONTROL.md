@@ -11,6 +11,7 @@ TOKEN="<auth_token from the agent's config.toml>"
 AUTH="Authorization: Bearer $TOKEN"
 
 curl -s -H "$AUTH" "$AGENT/state"
+curl -s -H "$AUTH" "$AGENT/models"     # what's installed, even while Ollama is off
 curl -s -X POST -H "$AUTH" -H 'Content-Type: application/json' \
      -d '{"preload":"qwen2.5:14b"}' "$AGENT/host/on"
 curl -s -X POST -H "$AUTH" "$AGENT/host/off"

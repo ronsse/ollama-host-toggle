@@ -55,10 +55,11 @@ def _parse_at(rule: dict) -> tuple[int, int] | None:
 def _fire(cfg: Config, rule: dict) -> None:
     action = str(rule.get("action", "")).lower()
     if action == "on":
-        ok, _ = actions.start_serving(cfg)
-        model = rule.get("preload", cfg.default_preload)
-        if ok and model:
-            actions.preload(cfg, model)
+        _, _, code = actions.host_on(cfg, rule.get("preload"))
+        if code == 400:
+            # The rule names a model that isn't installed: still start serving
+            # as scheduled, just without a preload.
+            actions.start_serving(cfg)
     elif action == "off":
         actions.stop_serving(cfg)
 
